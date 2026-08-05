@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HAC BOQ Extraction Platform</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f2f5; color: #333; min-height: 100vh; }
+    
+    /* Header */
+    .header { background: linear-gradient(135deg, #1a237e 0%, #283593 100%); padding: 2rem 2rem 1.5rem; text-align: center; color: #fff; }
+    .header h1 { font-size: 1.6rem; margin-bottom: 0.3rem; }
+    .header h1 .pin { margin-right: 0.5rem; }
+    .header .subtitle { font-size: 0.95rem; opacity: 0.85; font-weight: 300; }
+    
+    /* Tabs */
+    .tabs { display: flex; justify-content: center; background: #fff; border-bottom: 2px solid #e0e0e0; box-shadow: 0 2px 4px rgba(0,0,0,0.05); position: sticky; top: 0; z-index: 100; }
+    .tab { padding: 1rem 2rem; cursor: pointer; font-size: 0.95rem; color: #666; border-bottom: 3px solid transparent; transition: all 0.2s; user-select: none; }
+    .tab:hover { color: #1a237e; background: #f5f5f5; }
+    .tab.active { color: #1a237e; border-bottom-color: #1a237e; font-weight: 600; }
+    
+    /* Content */
+    .container { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .card { background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); padding: 2rem; margin-bottom: 1.5rem; }
+    
+    /* How it works */
+    .info-banner { background: #e8eaf6; border-left: 4px solid #1a237e; padding: 1rem 1.25rem; border-radius: 0 8px 8px 0; margin-bottom: 1.5rem; font-size: 0.9rem; line-height: 1.5; color: #333; }
+    .info-banner strong { color: #1a237e; }
+    
+    /* Dropzone */
+    .dropzone { border: 2px dashed #90caf9; border-radius: 12px; padding: 3rem 2rem; text-align: center; cursor: pointer; transition: all 0.3s; background: #fafbff; }
+    .dropzone:hover, .dropzone.dragover { border-color: #1a237e; background: #e8eaf6; }
+    .dropzone .icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+    .dropzone .main-text { font-size: 1.1rem; color: #333; margin-bottom: 0.4rem; font-weight: 500; }
+    .dropzone .hint { font-size: 0.85rem; color: #888; }
+    #file-input { display: none; }
+    
+    /* File list */
+    .file-list { margin-top: 1.25rem; }
+    .file-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0.75rem; background: #fafafa; border-radius: 6px; margin-bottom: 0.5rem; border: 1px solid #eee; }
+    .file-item .name { flex: 1; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .file-item .size { font-size: 0.8rem; color: #888; min-width: 60px; text-align: right; }
+    .file-item .file-progress { flex: 0 0 100px; height: 6px; background: #e0e0e0; border-radius: 3px; overflow: hidden; }
+    .file-item .file-progress .fill { height: 100%; background: #1a237e; transition: width 0.3s; width: 0%; }
+    .file-item .status { font-size: 0.8rem; min-width: 50px; text-align: center; }
+    .file-item .status.done { color: #2e7d32; font-weight: 500; }
+    .file-item .status.error { color: #c62828; }
+    
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.5rem; border: none; border-radius: 8px; font-size: 0.95rem; cursor: pointer; transition: all 0.2s; font-weight: 500; }
+    .btn-primary { background: #1a237e; color: #fff; }
+    .btn-primary:hover { background: #283593; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(26,35,126,0.3); }
+    .btn-primary:disabled { background: #9e9e9e; cursor: not-allowed; transform: none; box-shadow: none; }
+    .btn-outline { background: transparent; border: 1.5px solid #1a237e; color: #1a237e; }
+    .btn-outline:hover { background: #e8eaf6; }
+    .btn-download { background: #2e7d32; color: #fff; }
+    .btn-download:hover { background: #1b5e20; }
+    
+    /* Progress */
+    .overall-progress { margin-top: 1rem; display: none; }
+    .overall-progress .bar { width: 100%; height: 8px; background: #e0e0e0; border-radius: 4px; overflow: hidden; }
+    .overall-progress .bar .fill { height: 100%; background: linear-gradient(90deg, #1a237e, #3949ab); transition: width 0.3s; width: 0%; }
+    .overall-progress .label { font-size: 0.85rem; color: #666; margin-top: 0.3rem; }
+    
+    /* Status messages */
+    .status-msg { margin-top: 1rem; padding: 0.75rem 1rem; border-radius: 8px; display: none; font-size: 0.9rem; }
+    .status-msg.visible { display: block; }
+    .status-msg.success { background: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9; }
+    .status-msg.error { background: #ffebee; color: #c62828; border: 1px solid #ffcdd2; }
+    .status-msg.info { background: #e3f2fd; color: #1565c0; border: 1px solid #bbdefb; }
+    
+    /* Results tab */
+    .results-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; }
+    .results-header h3 { font-size: 1.1rem; color: #1a237e; }
+    .results-header .icon { font-size: 1.4rem; }
+    .results-desc { color: #666; font-size: 0.9rem; margin-bottom: 1.25rem; }
+    .file-download-list { list-style: none; margin-bottom: 1.5rem; }
+    .file-download-list li { padding: 0.75rem 1rem; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; gap: 0.75rem; }
+    .file-download-list li:last-child { border-bottom: none; }
+    .file-download-list a { color: #1a237e; text-decoration: none; font-weight: 500; }
+    .file-download-list a:hover { text-decoration: underline; }
+    .file-icon { font-size: 1.2rem; }
+    .empty-state { text-align: center; padding: 3rem; color: #999; }
+    
+    /* Chat tab */
+    .tip-banner { background: #fff8e1; border-left: 4px solid #f9a825; padding: 1rem 1.25rem; border-radius: 0 8px 8px 0; margin-bottom: 1.5rem; font-size: 0.9rem; line-height: 1.5; }
+    .tip-banner strong { color: #e65100; }
+    .chat-card { text-align: center; padding: 2.5rem; }
+    .chat-card .chat-icon { font-size: 3rem; margin-bottom: 1rem; }
+    .chat-card h3 { color: #1a237e; margin-bottom: 0.5rem; font-size: 1.2rem; }
+    .chat-card p { color: #666; margin-bottom: 1.25rem; font-size: 0.9rem; }
+    .chat-card .note { font-size: 0.8rem; color: #999; margin-top: 0.75rem; }
+    
+    /* Execution status table */
+    .exec-table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 0.85rem; }
+    .exec-table th { background: #f5f7fa; padding: 0.6rem 0.75rem; text-align: left; color: #555; font-weight: 600; }
+    .exec-table td { padding: 0.6rem 0.75rem; border-bottom: 1px solid #f0f0f0; }
+    .badge { display: inline-block; padding: 0.2rem 0.5rem; border-radius: 4px; color: #fff; font-size: 0.75rem; font-weight: 600; }
+    
+    /* Footer */
+    .footer { text-align: center; padding: 2rem; color: #aaa; font-size: 0.8rem; }
+    
+    /* Buttons area */
+    .btn-area { display: flex; gap: 0.75rem; margin-top: 1.25rem; flex-wrap: wrap; align-items: center; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1><span class="pin">📌</span>HAC BOQ Extraction Platform</h1>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="upload">📤 Upload Documents</div>
+    <div class="tab" data-tab="results">📥 Download Results</div>
+    <div class="tab" data-tab="chat">💬 Ask Questions</div>
+  </div>
+
+  <div class="container">
+    <!-- UPLOAD TAB -->
+    <div class="tab-content active" id="tab-upload">
+      <div class="info-banner">
+        <strong>How it works:</strong> Upload tender documents (PDF, Excel) → Pipeline automatically extracts BOQ items, classifies them, and detects discrepancies → Download results or ask questions in the Chat tab.
+      </div>
+
+      <div class="card">
+        <div class="dropzone" id="dropzone">
+          <div class="icon">📎</div>
+          <p class="main-text">Drag & drop tender documents here</p>
+          <p class="hint">or click to browse — PDF (.pdf), Excel (.xlsx, .xls) — max 100 MB each</p>
+        </div>
+        <input type="file" id="file-input" multiple accept=".pdf,.xlsx,.xls">
+
+        <div class="file-list" id="file-list"></div>
+
+        <div class="overall-progress" id="overall-progress">
+          <div class="bar"><div class="fill" id="overall-fill"></div></div>
+          <div class="label" id="overall-label">0 / 0 files processed</div>
+        </div>
+
+        <div class="status-msg" id="upload-status"></div>
+
+        <div class="btn-area">
+          <button class="btn btn-primary" id="upload-btn" disabled>Upload Files</button>
+          <button class="btn btn-outline" id="reset-btn" style="display:none;">New Upload</button>
+        </div>
+      </div>
+
+      <!-- Pipeline Status -->
+      <div class="card" id="pipeline-card" style="display:none;">
+        <h3 style="color:#1a237e;margin-bottom:0.75rem;">Pipeline Status</h3>
+        <div class="status-msg visible info" id="pipeline-status">Pipeline is processing your documents...</div>
+        <div id="exec-table-container"></div>
+      </div>
+    </div>
+
+    <!-- RESULTS TAB -->
+    <div class="tab-content" id="tab-results">
+      <div class="card">
+        <div class="results-header">
+          <span class="icon">📦</span>
+          <h3>Pipeline Output Files</h3>
+        </div>
+        <p class="results-desc">Download the extracted BOQ data, discrepancy reports, and classification summaries.</p>
+        <div id="results-container">
+          <div class="empty-state">Loading results...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHAT TAB -->
+    <div class="tab-content" id="tab-chat">
+      <div class="tip-banner">
+        💡 <strong>Tip:</strong> Ask questions about your uploaded documents and pipeline results. Try: "What HVAC items are in the BOQ?" or "Show me discrepancies".
+      </div>
+
+      <div class="card chat-card">
+        <div class="chat-icon">💬</div>
+        <h3>HAC BOQ Assistant</h3>
+        <p>Chat with AI about your tender documents, BOQ items, specifications, and discrepancies.</p>
+        <a href="https://7li6kpf6.chat.qbusiness.us-east-1.on.aws/" target="_blank" class="btn btn-primary">Open Chat Assistant ↗</a>
+        <p class="note">Opens in a new tab. Log in with your SSO credentials.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">HAC BOQ Extraction Platform — Powered by AWS</div>
+
+  <script>
+    const API_BASE = 'https://9n5gr7w7tc.execute-api.us-east-1.amazonaws.com/dev';
+    const Q_BUSINESS_URL = 'https://7li6kpf6.chat.qbusiness.us-east-1.on.aws/';
+
+    // === State ===
+    let selectedFiles = [];
+    let currentSessionId = null;
+    let currentExecutionId = null;
+    let pollInterval = null;
+
+    // === Tab Navigation ===
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+        if (tab.dataset.tab === 'results') loadResults();
+      });
+    });
+
+    // === API Helper ===
+    async function apiCall(method, path, body) {
+      const url = `${API_BASE}${path}`;
+      const options = { method, headers: { 'Content-Type': 'application/json' } };
+      if (body) options.body = JSON.stringify(body);
+      const response = await fetch(url, options);
+      if (!response.ok) throw new Error(`API error ${response.status}`);
+      return response.json();
+    }
+
+    // === Upload Logic ===
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+    const fileList = document.getElementById('file-list');
+    const uploadBtn = document.getElementById('upload-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const overallProgress = document.getElementById('overall-progress');
+    const overallFill = document.getElementById('overall-fill');
+    const overallLabel = document.getElementById('overall-label');
+    const uploadStatus = document.getElementById('upload-status');
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      const files = Array.from(e.dataTransfer.files).filter(f => /\.(pdf|xlsx|xls)$/i.test(f.name));
+      if (files.length === 0) { showStatus(uploadStatus, 'error', 'Only PDF and Excel files are accepted.'); return; }
+      handleFiles(files);
+    });
+    fileInput.addEventListener('change', () => handleFiles(Array.from(fileInput.files)));
+
+    function handleFiles(files) {
+      selectedFiles = files;
+      currentSessionId = crypto.randomUUID ? crypto.randomUUID().split('-')[0] : Math.random().toString(36).slice(2, 14);
+      currentExecutionId = null; // Reset execution tracking
+      fileList.innerHTML = selectedFiles.map((f, i) => `
+        <div class="file-item" id="fi-${i}">
+          <span class="name" title="${f.name}">${f.name}</span>
+          <span class="size">${fmtSize(f.size)}</span>
+          <div class="file-progress"><div class="fill" id="fp-${i}"></div></div>
+          <span class="status" id="fs-${i}">Pending</span>
+        </div>
+      `).join('');
+      uploadBtn.disabled = false;
+      uploadStatus.className = 'status-msg';
+    }
+
+    function fmtSize(b) {
+      if (b < 1024) return b + ' B';
+      if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+      return (b / 1048576).toFixed(1) + ' MB';
+    }
+
+    uploadBtn.addEventListener('click', async () => {
+      if (!selectedFiles.length) return;
+      uploadBtn.disabled = true;
+      overallProgress.style.display = 'block';
+      let done = 0, fail = 0;
+
+      for (let i = 0; i < selectedFiles.length; i++) {
+        const file = selectedFiles[i];
+        const fp = document.getElementById(`fp-${i}`);
+        const fs = document.getElementById(`fs-${i}`);
+        fs.textContent = 'Uploading'; fs.className = 'status';
+
+        try {
+          const data = await apiCall('POST', '/upload', { filename: file.name, content_type: file.type || 'application/octet-stream', session_id: currentSessionId });
+          await new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open('PUT', data.upload_url);
+            xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+            xhr.upload.onprogress = (e) => { if (e.lengthComputable) fp.style.width = Math.round(e.loaded/e.total*100)+'%'; };
+            xhr.onload = () => xhr.status < 300 ? resolve() : reject(new Error(xhr.status));
+            xhr.onerror = () => reject(new Error('Network error'));
+            xhr.send(file);
+          });
+          done++; fp.style.width = '100%'; fp.style.background = '#4CAF50'; fs.textContent = '✓ Done'; fs.className = 'status done';
+        } catch (err) {
+          fail++; fp.style.width = '100%'; fp.style.background = '#f44336'; fs.textContent = '✗ Failed'; fs.className = 'status error';
+        }
+        overallFill.style.width = `${((done+fail)/selectedFiles.length)*100}%`;
+        overallLabel.textContent = `${done+fail} / ${selectedFiles.length} files processed`;
+      }
+
+      if (fail === 0) {
+        showStatus(uploadStatus, 'success', `All ${done} file(s) uploaded successfully. Starting pipeline...`);
+        resetBtn.style.display = 'inline-flex';
+        try {
+          const result = await apiCall('POST', '/execute', { session_id: currentSessionId });
+          currentExecutionId = result.execution_id || null;
+          document.getElementById('pipeline-card').style.display = 'block';
+          showStatus(document.getElementById('pipeline-status'), 'info', `Pipeline running... Execution: ${currentExecutionId}. This takes 5-8 minutes.`);
+          // Start polling for completion
+          startPolling();
+        } catch (err) {
+          showStatus(document.getElementById('pipeline-status'), 'error', `Failed to start pipeline: ${err.message}`);
+        }
+      } else {
+        showStatus(uploadStatus, 'error', `${fail} file(s) failed to upload.`);
+        uploadBtn.disabled = false;
+      }
+    });
+
+    // === Polling for Pipeline Completion ===
+    function startPolling() {
+      if (pollInterval) clearInterval(pollInterval);
+      pollInterval = setInterval(async () => {
+        if (!currentExecutionId) return;
+        try {
+          const data = await apiCall('GET', '/executions');
+          const executions = data.executions || data || [];
+          const current = executions.find(e => (e.name || e.execution_id) === currentExecutionId);
+          if (!current) return;
+          
+          if (current.status === 'SUCCEEDED') {
+            clearInterval(pollInterval); pollInterval = null;
+            showStatus(document.getElementById('pipeline-status'), 'success', `Pipeline completed successfully! Click "Download Results" tab.`);
+          } else if (current.status === 'FAILED') {
+            clearInterval(pollInterval); pollInterval = null;
+            showStatus(document.getElementById('pipeline-status'), 'error', `Pipeline failed. Please try again or check logs.`);
+          }
+          // If RUNNING, keep polling
+        } catch (e) { /* ignore polling errors */ }
+      }, 15000); // Poll every 15 seconds
+    }
+
+    // === Reset ===
+    resetBtn.addEventListener('click', () => {
+      selectedFiles = []; currentSessionId = null; currentExecutionId = null;
+      if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+      fileList.innerHTML = '';
+      overallProgress.style.display = 'none'; overallFill.style.width = '0%';
+      uploadStatus.className = 'status-msg';
+      uploadBtn.disabled = true; resetBtn.style.display = 'none';
+      document.getElementById('pipeline-card').style.display = 'none';
+    });
+
+    // === Results Logic (session-aware with history) ===
+    async function loadResults() {
+      const container = document.getElementById('results-container');
+      container.innerHTML = '<div class="empty-state">Loading reports...</div>';
+
+      try {
+        // Try to load all reports from DynamoDB via /reports API
+        let reports = [];
+        try {
+          const data = await apiCall('GET', '/reports');
+          reports = data.reports || [];
+        } catch (e) {
+          // /reports endpoint might not be deployed yet — fall back to current session only
+        }
+
+        // If current session is still running, show that status first
+        if (currentExecutionId && reports.length === 0) {
+          try {
+            const data = await apiCall('GET', '/executions');
+            const executions = data.executions || data || [];
+            const current = executions.find(e => (e.name || e.execution_id) === currentExecutionId);
+            if (current && current.status === 'RUNNING') {
+              container.innerHTML = '<div class="empty-state" style="color:#1565c0;">⏳ Pipeline is still processing...<br><small>Auto-refreshing every 15 seconds.</small></div>';
+              setTimeout(loadResults, 15000);
+              return;
+            }
+          } catch (e) {}
+        }
+
+        if (reports.length === 0) {
+          // Fallback: try loading from /outputs for current execution
+          if (currentExecutionId) {
+            try {
+              const outputs = await apiCall('GET', `/outputs/${encodeURIComponent(currentExecutionId)}`);
+              const files = outputs.files || outputs.outputs || outputs || [];
+              if (files.length > 0) {
+                container.innerHTML = `<ul class="file-download-list">${files.map(f => `<li><span class="file-icon">📄</span><a href="${f.download_url || f.url || '#'}" target="_blank">${f.filename || f.name || 'Output file'}</a></li>`).join('')}</ul>`;
+                return;
+              }
+            } catch (e) {}
+          }
+          container.innerHTML = '<div class="empty-state">No reports yet. Upload documents to generate your first report.</div>';
+          return;
+        }
+
+        // Render all reports
+        let html = '';
+        reports.forEach((report, idx) => {
+          const date = report.created_at ? new Date(report.created_at).toLocaleString() : '—';
+          const filesList = (report.files_uploaded || []).map(f => f.split('/').pop());
+          const filesDisplay = filesList.length > 3
+            ? filesList.slice(0, 3).join(', ') + ` +${filesList.length - 3} more`
+            : filesList.join(', ') || 'Unknown files';
+          const downloads = (report.download_urls || []).map(d =>
+            `<a href="${d.url}" target="_blank" style="display:inline-flex;align-items:center;gap:0.4rem;padding:0.5rem 1.1rem;background:#1a237e;color:#fff;border-radius:6px;font-size:0.82rem;text-decoration:none;font-weight:500;margin-right:0.5rem;margin-top:0.5rem;transition:background 0.2s;">📥 ${d.name}</a>`
+          ).join('');
+
+          html += `<div style="border:1px solid ${idx===0?'#3949ab':'#e8e8e8'};border-radius:12px;padding:1.5rem;margin-bottom:1.25rem;background:${idx===0?'linear-gradient(135deg,#f8f9ff 0%,#eef0ff 100%)':'#fff'};box-shadow:${idx===0?'0 3px 12px rgba(26,35,126,0.08)':'0 1px 4px rgba(0,0,0,0.04)'};">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.75rem;">
+              <div>
+                <div style="font-size:1rem;font-weight:600;color:#1a237e;margin-bottom:0.2rem;">${idx===0?'📌 Latest Report':'📄 Report'}</div>
+                <div style="font-size:0.8rem;color:#888;">${date}</div>
+              </div>
+              <span style="font-size:0.7rem;color:#bbb;font-family:monospace;background:#f5f5f5;padding:0.2rem 0.5rem;border-radius:4px;">${report.execution_id || ''}</span>
+            </div>
+            <div style="font-size:0.85rem;color:#555;margin-bottom:0.6rem;line-height:1.4;">
+              <span style="color:#888;">📁</span> ${filesDisplay}
+            </div>
+            <div style="display:inline-block;background:#e8f5e9;color:#2e7d32;padding:0.3rem 0.75rem;border-radius:20px;font-size:0.8rem;font-weight:500;margin-bottom:0.75rem;">
+              ${report.items_count || 0} BOQ items extracted
+            </div>
+            <div style="padding-top:0.5rem;border-top:1px solid ${idx===0?'#dde0ff':'#f0f0f0'};">${downloads || '<span style="color:#999;font-size:0.85rem;">No download available</span>'}</div>
+          </div>`;
+        });
+        container.innerHTML = html;
+
+
+      } catch (err) {
+        container.innerHTML = `<div class="empty-state">Failed to load reports: ${err.message}</div>`;
+      }
+    }
+
+    function showStatus(el, type, msg) { el.className = `status-msg visible ${type}`; el.textContent = msg; }
+  </script>
+</body>
+</html>
